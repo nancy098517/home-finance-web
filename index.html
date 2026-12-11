@@ -168,7 +168,7 @@ aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#52766d transparent}
 <form id="dvForm" class="dv-form">
 <input type="hidden" name="editId">
 <label>發放日期<input name="date" type="date" required></label>
-<label>投資帳戶<select name="account" id="dvAccount" required></select></label>
+<label>投資帳戶（依交易市場自動帶入）<input name="account" id="dvAccount" readonly required value="台股" style="background:#f2f6f4"></label>
 <label>交易市場<select name="market" id="dvMarket"><option value="tw">臺灣</option><option value="jp">日本</option><option value="us">美國</option><option value="fund">其他／基金</option></select></label>
 <label>股票代號<input name="symbol" required placeholder="例如：7203"></label>
 <label>股票名稱<input name="name" required placeholder="由既有持股帶入，或手動輸入"></label>
@@ -719,27 +719,39 @@ function renderDividendPanel(){
  for(const x of selected){const key=JSON.stringify([x.account||dvAccountDefaults[x.market],x.market,x.symbol,x.currency]);let g=groups.get(key)||{x,count:0,total:0};g.count++;g.total+=dvAmount(x);groups.set(key,g);}
  byId('dvSummary').innerHTML=[...groups.values()].map(({x,count,total})=>'<tr><td>'+esc(x.account||dvAccountDefaults[x.market]||'—')+'</td><td>'+esc(dvMarketNames[x.market]||x.market||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.name||'')+'</td><td>'+esc(x.currency)+'</td><td>'+count+'</td><td class="num">'+dvNum(total)+'</td></tr>').join('')||'<tr><td colspan="7" class="empty">沒有資料</td></tr>';
 }
-function dvAccounts(preferred){
+function dvAccounts(){
  const f=byId('dvForm'),m=f.elements.market.value;
- const investments=(data.investments||[]).filter(x=>x.kind===m);
- const opts=[...new Set([dvAccountDefaults[m],...investments.map(x=>x.account||x.accountName).filter(Boolean),preferred].filter(Boolean))];
- f.elements.account.innerHTML=opts.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
- if(preferred)f.elements.account.value=preferred;
+ f.elements.account.value=dvAccountDefaults[m]||'其他證券帳戶';
 }
 function dvRefreshFx(){const f=byId('dvForm'),c=f.elements.currency.value,fx=dvFxRate(c,f.elements.symbol.value,f.elements.market.value);byId('dvFx').value=fx>0?dvNum(fx)+' TWD / '+c:'尚無參考匯率';}
 function dvCalcTax(){const f=byId('dvForm');f.elements.tax.value=String(Number((Number(f.elements.gross.value||0)*Number(f.elements.rate.value||0)/100).toFixed(4)));dvPreview();}
 function dvPreview(){const f=byId('dvForm');byId('dvNet').value=dvNum(Number(f.elements.gross.value||0)-Number(f.elements.tax.value||0)-Number(f.elements.fee.value||0));}
+const dvKnownNames={
+ tw:{'0050':'元大台灣50','2330':'台積電','2317':'鴻海','2454':'聯發科','2882':'國泰金','006208':'富邦台50'},
+ jp:{'7203':'豐田汽車 Toyota Motor','6758':'索尼集團 Sony Group','9984':'軟銀集團 SoftBank Group'},
+ us:{'AAPL':'Apple','MSFT':'Microsoft','NVDA':'NVIDIA','GOOGL':'Alphabet','AMZN':'Amazon','TSLA':'Tesla'}
+};
 function dvLookup(){
- const f=byId('dvForm'),symbol=f.elements.symbol.value.trim().toUpperCase();if(!symbol)return;
- const all=(data.investments||[]).filter(x=>String(x.symbol||'').trim().toUpperCase()===symbol);
- const match=all.find(x=>x.kind===f.elements.market.value)||(all.length===1?all[0]:null);
- if(match){f.elements.market.value=match.kind;dvAccounts(match.account||match.accountName);f.elements.name.value=match.name||f.elements.name.value;f.elements.currency.value=match.currency||dvMarketCurrencies[match.kind]||'TWD';f.elements.rate.value=dvRates[match.kind]??0;dvCalcTax();}
- else if(all.length>1){toast('此代碼有多個市場／帳戶，請先選擇市場');}
- else if(f.elements.market.value==='jp'&&symbol==='7203'){f.elements.name.value='Toyota Motor Corp.（豐田汽車）';}
+ const f=byId('dvForm'),symbol=f.elements.symbol.value.trim().toUpperCase(),market=f.elements.market.value;
+ dvAccounts();
+ if(!symbol){dvRefreshFx();return;}
+ const matches=(data.investments||[]).filter(x=>String(x.symbol||'').trim().toUpperCase()===symbol&&x.kind===market);
+ const match=matches[0];
+ const known=(dvKnownNames[market]||{})[symbol];
+ if(match){
+  f.elements.name.value=match.name||known||'';
+  f.elements.currency.value=match.currency||dvMarketCurrencies[market]||'TWD';
+ }else if(known){
+  f.elements.name.value=known;
+  f.elements.currency.value=dvMarketCurrencies[market]||'TWD';
+ }else{
+  f.elements.name.value='';
+  f.elements.currency.value=dvMarketCurrencies[market]||'TWD';
+ }
  dvRefreshFx();
 }
 function dvOpen(row){
- const f=byId('dvForm');f.reset();f.elements.editId.value=row?.id||'';f.elements.date.value=row?.date||today();f.elements.market.value=row?.market||'tw';dvAccounts(row?.account);f.elements.currency.value=row?.currency||dvMarketCurrencies[f.elements.market.value];f.elements.rate.value=dvRates[f.elements.market.value]??0;
+ const f=byId('dvForm');f.reset();f.elements.editId.value=row?.id||'';f.elements.date.value=row?.date||today();f.elements.market.value=row?.market||'tw';dvAccounts();f.elements.currency.value=row?.currency||dvMarketCurrencies[f.elements.market.value];f.elements.rate.value=dvRates[f.elements.market.value]??0;
  if(row){for(const k of ['symbol','name','gross','tax','fee','note'])if(row[k]!==undefined&&f.elements[k])f.elements[k].value=row[k];if(row.gross===undefined)f.elements.gross.value=row.amount;f.elements.rate.value=Number(row.gross)>0?Number((Number(row.tax||0)/Number(row.gross)*100).toFixed(4)):f.elements.rate.value;}
  byId('dvFormTitle').textContent=row?'修改股息':'新增股息';byId('dvEditor').hidden=false;if(row)dvLookup();dvPreview();dvRefreshFx();byId('dvEditor').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -747,8 +759,9 @@ function dvClose(){byId('dvEditor').hidden=true;}
 byId('dvYear').onchange=renderDividendPanel;byId('dvPeriod').onchange=renderDividendPanel;
 byId('addDividend').onclick=()=>byId('dvEditor').hidden?dvOpen():dvClose();
 byId('dvClose').onclick=dvClose;byId('dvCancel').onclick=dvClose;
-byId('dvMarket').onchange=()=>{const f=byId('dvForm'),m=f.elements.market.value;dvAccounts();f.elements.currency.value=dvMarketCurrencies[m]||'TWD';f.elements.rate.value=dvRates[m]??0;dvLookup();dvCalcTax();dvRefreshFx();};
+byId('dvMarket').onchange=()=>{const f=byId('dvForm'),m=f.elements.market.value;dvAccounts();f.elements.name.value='';f.elements.currency.value=dvMarketCurrencies[m]||'TWD';f.elements.rate.value=dvRates[m]??0;dvLookup();dvCalcTax();dvRefreshFx();};
 byId('dvForm').elements.symbol.addEventListener('change',dvLookup);
+byId('dvForm').elements.symbol.addEventListener('input',dvLookup);
 byId('dvForm').elements.symbol.addEventListener('blur',dvLookup);
 byId('dvForm').elements.gross.addEventListener('input',dvCalcTax);
 byId('dvForm').elements.rate.addEventListener('input',dvCalcTax);
