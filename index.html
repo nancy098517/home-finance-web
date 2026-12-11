@@ -216,7 +216,7 @@ aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#52766d transparent}
 <label>臺幣現值參考匯率（不入帳）<input id="dvFx" readonly value="—"><small id="dvFxStatus" style="font-weight:400;color:#61776e">尚未手動更新臺銀匯率</small></label>
 <label>備註<input name="note" placeholder="依券商入帳明細核對"></label>
 <div class="dv-actions" style="align-self:end"><button class="btn small" type="button" id="dvSetFxApi">設定匯率服務</button><button class="btn small" type="button" id="dvUpdateFx">更新匯率</button><button class="btn small" type="button" id="dvBank">查看臺銀牌告</button><button class="btn primary" type="submit">儲存股息</button><button class="btn" type="button" id="dvCancel">取消</button></div>
-</form><p class="hint">原幣入帳；金額最多顯示 4 位小數，實際扣稅以券商明細為準。先設定 Cloudflare Worker 網址，再按「更新匯率」取得臺銀即期買入牌告；歷史股息不隨匯率更新。</p></div>
+</form><p class="hint">原幣入帳；金額最多顯示 4 位小數，實際扣稅以券商明細為準。按「更新匯率」取得臺銀即期買入牌告，僅更新臺幣參考現值；歷史原幣股息不變。</p></div>
 <div class="card" style="margin-top:14px"><h2>股息彙總（依證券帳戶、股票、幣別）</h2><div class="tablewrap"><table><thead><tr><th>投資帳戶</th><th>交易市場</th><th>股票代號</th><th>股票名稱</th><th>幣別</th><th>筆數</th><th class="num">實收合計</th></tr></thead><tbody id="dvSummary"></tbody></table></div></div>
 <p class="hint">公開測試版無雲端儲存，重新整理會重設。外幣股息不會被當成臺幣現金入帳。</p>
 </div>
@@ -737,7 +737,7 @@ const dvAmount=x=>Number(x.amount??(Number(x.gross||0)-Number(x.tax||0)-Number(x
 let dvLiveRates=null;
 let dvLastRateTime=null;
 // Worker URL is a configuration value, not a credential. Kept separately from demo financial data.
-const dvRateEndpoint=()=>localStorage.getItem('homeFinanceBotWorkerUrl')||'';
+const dvRateEndpoint=()=>localStorage.getItem('homeFinanceBotWorkerUrl')||'https://home-finance-rates.love098517168.workers.dev/rates';
 function dvConfigureEndpoint(){
  const prior=dvRateEndpoint();
  const value=prompt('貼上 Cloudflare Worker 的公開網址（例如 https://home-finance-rates.你的子網域.workers.dev）。僅儲存匯率服務網址，不儲存財務資料。',prior);
