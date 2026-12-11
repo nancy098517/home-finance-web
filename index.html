@@ -213,10 +213,10 @@ aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#52766d transparent}
 <label>參考扣繳率（%）<input name="rate" type="number" min="0" max="100" step="any" value="0"></label>
 <label>手續費（原幣）<input name="fee" type="number" min="0" step="any" inputmode="decimal" value="0" required></label>
 <label>稅後實收股息（原幣）<input id="dvNet" class="dv-net" readonly value="0"></label>
-<label>臺幣現值參考匯率（不入帳）<input id="dvFx" readonly value="—"></label>
+<label>臺幣現值參考匯率（不入帳）<input id="dvFx" readonly value="—"><small id="dvFxStatus" style="font-weight:400;color:#61776e">尚未手動更新臺銀匯率</small></label>
 <label>備註<input name="note" placeholder="依券商入帳明細核對"></label>
-<div class="dv-actions" style="align-self:end"><button class="btn small" type="button" id="dvBank">查看臺銀牌告</button><button class="btn primary" type="submit">儲存股息</button><button class="btn" type="button" id="dvCancel">取消</button></div>
-</form><p class="hint">原幣入帳；金額最多顯示 4 位小數，實際扣稅以券商明細為準。臺銀牌告僅供查詢，尚未自動抓取；歷史股息不隨匯率更新。</p></div>
+<div class="dv-actions" style="align-self:end"><button class="btn small" type="button" id="dvUpdateFx">更新匯率</button><button class="btn small" type="button" id="dvBank">查看臺銀牌告</button><button class="btn primary" type="submit">儲存股息</button><button class="btn" type="button" id="dvCancel">取消</button></div>
+</form><p class="hint">原幣入帳；金額最多顯示 4 位小數，實際扣稅以券商明細為準。匯率只在按「更新匯率」時查詢；如後端尚未部署，會顯示錯誤，不會使用假匯率。歷史股息不隨匯率更新。</p></div>
 <div class="card" style="margin-top:14px"><h2>股息彙總（依證券帳戶、股票、幣別）</h2><div class="tablewrap"><table><thead><tr><th>投資帳戶</th><th>交易市場</th><th>股票代號</th><th>股票名稱</th><th>幣別</th><th>筆數</th><th class="num">實收合計</th></tr></thead><tbody id="dvSummary"></tbody></table></div></div>
 <p class="hint">公開測試版無雲端儲存，重新整理會重設。外幣股息不會被當成臺幣現金入帳。</p>
 </div>
@@ -734,8 +734,12 @@ const dvRates={tw:0,jp:15.315,us:30,fund:0};
 const dvAccountDefaults={tw:'台股',jp:'日股',us:'美股',fund:'其他證券帳戶'};
 const dvNum=n=>Number(n||0).toLocaleString('zh-TW',{maximumFractionDigits:4});
 const dvAmount=x=>Number(x.amount??(Number(x.gross||0)-Number(x.tax||0)-Number(x.fee||0)));
+let dvLiveRates=null;
+let dvLastRateTime=null;
+const dvRateEndpoint='https://home-finance-323dfb.netlify.app/.netlify/functions/bot-rates';
 function dvFxRate(currency,symbol,market){
  if(currency==='TWD')return 1;
+ if(dvLiveRates&&Number(dvLiveRates[currency])>0)return Number(dvLiveRates[currency]);
  const list=(data.investments||[]).filter(x=>x.currency===currency&&Number(x.fx)>0);
  const exact=list.find(x=>String(x.symbol||'').toUpperCase()===String(symbol||'').toUpperCase()&&x.kind===market);
  const found=exact||list.slice().sort((a,b)=>String(b.priceDate||'').localeCompare(String(a.priceDate||'')))[0];
@@ -759,7 +763,11 @@ function dvAccounts(){
  f.elements.account.value=dvAccountDefaults[m]||'其他證券帳戶';
  dvSymbolHints();
 }
-function dvRefreshFx(){const f=byId('dvForm'),c=f.elements.currency.value,fx=dvFxRate(c,f.elements.symbol.value,f.elements.market.value);byId('dvFx').value=fx>0?dvNum(fx)+' TWD / '+c:'尚無參考匯率';}
+function dvRefreshFx(){
+ const f=byId('dvForm'),c=f.elements.currency.value,fx=dvFxRate(c,f.elements.symbol.value,f.elements.market.value);
+ byId('dvFx').value=fx>0?dvNum(fx)+' TWD / '+c:'尚無參考匯率';
+ byId('dvFxStatus').textContent=c==='TWD'?'本幣不需更新匯率':(dvLiveRates&&dvLiveRates[c])?'臺銀即期買入｜本次更新：'+dvLastRateTime:'尚未更新臺銀牌告；顯示原有參考匯率（如有）';
+}
 function dvCalcTax(){const f=byId('dvForm');f.elements.tax.value=String(Number((Number(f.elements.gross.value||0)*Number(f.elements.rate.value||0)/100).toFixed(4)));dvPreview();}
 function dvPreview(){const f=byId('dvForm');byId('dvNet').value=dvNum(Number(f.elements.gross.value||0)-Number(f.elements.tax.value||0)-Number(f.elements.fee.value||0));}
 const dvKnownNames={
@@ -810,6 +818,20 @@ byId('dvForm').elements.gross.addEventListener('input',dvCalcTax);
 byId('dvForm').elements.rate.addEventListener('input',dvCalcTax);
 for(const k of ['tax','fee'])byId('dvForm').elements[k].addEventListener('input',dvPreview);
 byId('dvForm').elements.currency.addEventListener('change',()=>{dvRefreshFx();dvCalcTax();});
+byId('dvUpdateFx').onclick=async()=>{
+ const b=byId('dvUpdateFx');b.disabled=true;b.textContent='更新中…';
+ try{
+  const response=await fetch(dvRateEndpoint,{cache:'no-store'});
+  if(!response.ok)throw new Error('後端尚未部署或無法取得臺銀牌告（HTTP '+response.status+'）');
+  const payload=await response.json();
+  if(payload.source!=='Bank of Taiwan'||payload.basis!=='spot_buy'||!(Number(payload.rates?.USD)>0)||!(Number(payload.rates?.JPY)>0))throw new Error('匯率資料格式未通過驗證');
+  dvLiveRates=payload.rates;dvLastRateTime=new Date(payload.fetchedAt).toLocaleString('zh-TW',{hour12:false});
+  dvRefreshFx();toast('已更新臺銀即期買入參考匯率（不影響歷史股息）');
+ }catch(err){
+  byId('dvFxStatus').textContent='更新失敗：'+String(err.message||err)+'。請確認 Netlify 後端已部署。';
+  toast('匯率更新失敗；未修改任何股息或匯率');
+ }finally{b.disabled=false;b.textContent='更新匯率';}
+};
 byId('dvBank').onclick=()=>window.open('https://rate.bot.com.tw/xrt?Lang=zh-TW','_blank','noopener');
 byId('dvForm').addEventListener('submit',e=>{
  e.preventDefault();const f=e.currentTarget,o=Object.fromEntries(new FormData(f).entries()),gross=Number(o.gross),tax=Number(o.tax),fee=Number(o.fee),net=Number((gross-tax-fee).toFixed(4));
