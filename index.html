@@ -670,8 +670,7 @@ byId('researchAi').onclick=async()=>{
 };
 
 aiRenderChoices();
-populateComparisonFields();
-render();
+// 公開展示版的初次 render 延後至所有股息管理函式及常數初始化完成。
 
 /* GitHub Pages: 公開示範模式，無登入、無儲存、無後端連線。 */
 api = async function(url, method='GET', payload) { throw new Error('公開展示版未連接 Netlify 後端，這項功能尚未開放。'); };
