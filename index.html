@@ -215,8 +215,8 @@ aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#52766d transparent}
 <label>稅後實收股息（原幣）<input id="dvNet" class="dv-net" readonly value="0"></label>
 <label>臺幣現值參考匯率（不入帳）<input id="dvFx" readonly value="—"><small id="dvFxStatus" style="font-weight:400;color:#61776e">尚未手動更新臺銀匯率</small></label>
 <label>備註<input name="note" placeholder="依券商入帳明細核對"></label>
-<div class="dv-actions" style="align-self:end"><button class="btn small" type="button" id="dvUpdateFx">更新匯率</button><button class="btn small" type="button" id="dvBank">查看臺銀牌告</button><button class="btn primary" type="submit">儲存股息</button><button class="btn" type="button" id="dvCancel">取消</button></div>
-</form><p class="hint">原幣入帳；金額最多顯示 4 位小數，實際扣稅以券商明細為準。匯率只在按「更新匯率」時查詢；如後端尚未部署，會顯示錯誤，不會使用假匯率。歷史股息不隨匯率更新。</p></div>
+<div class="dv-actions" style="align-self:end"><button class="btn small" type="button" id="dvSetFxApi">設定匯率服務</button><button class="btn small" type="button" id="dvUpdateFx">更新匯率</button><button class="btn small" type="button" id="dvBank">查看臺銀牌告</button><button class="btn primary" type="submit">儲存股息</button><button class="btn" type="button" id="dvCancel">取消</button></div>
+</form><p class="hint">原幣入帳；金額最多顯示 4 位小數，實際扣稅以券商明細為準。先設定 Cloudflare Worker 網址，再按「更新匯率」取得臺銀即期買入牌告；歷史股息不隨匯率更新。</p></div>
 <div class="card" style="margin-top:14px"><h2>股息彙總（依證券帳戶、股票、幣別）</h2><div class="tablewrap"><table><thead><tr><th>投資帳戶</th><th>交易市場</th><th>股票代號</th><th>股票名稱</th><th>幣別</th><th>筆數</th><th class="num">實收合計</th></tr></thead><tbody id="dvSummary"></tbody></table></div></div>
 <p class="hint">公開測試版無雲端儲存，重新整理會重設。外幣股息不會被當成臺幣現金入帳。</p>
 </div>
@@ -736,7 +736,17 @@ const dvNum=n=>Number(n||0).toLocaleString('zh-TW',{maximumFractionDigits:4});
 const dvAmount=x=>Number(x.amount??(Number(x.gross||0)-Number(x.tax||0)-Number(x.fee||0)));
 let dvLiveRates=null;
 let dvLastRateTime=null;
-const dvRateEndpoint='https://home-finance-323dfb.netlify.app/.netlify/functions/bot-rates';
+// Worker URL is a configuration value, not a credential. Kept separately from demo financial data.
+const dvRateEndpoint=()=>localStorage.getItem('homeFinanceBotWorkerUrl')||'';
+function dvConfigureEndpoint(){
+ const prior=dvRateEndpoint();
+ const value=prompt('貼上 Cloudflare Worker 的公開網址（例如 https://home-finance-rates.你的子網域.workers.dev）。僅儲存匯率服務網址，不儲存財務資料。',prior);
+ if(value===null)return;
+ const url=value.trim().replace(/\/$/,'');
+ if(!/^https:\/\/[a-z0-9.-]+\.workers\.dev(?:\/rates)?$/i.test(url)){toast('請輸入有效的 Cloudflare workers.dev HTTPS 網址');return;}
+ localStorage.setItem('homeFinanceBotWorkerUrl',url.endsWith('/rates')?url:url+'/rates');
+ dvLiveRates=null;dvLastRateTime=null;dvRefreshFx();toast('匯率服務網址已設定，請按「更新匯率」測試');
+}
 function dvFxRate(currency,symbol,market){
  if(currency==='TWD')return 1;
  if(dvLiveRates&&Number(dvLiveRates[currency])>0)return Number(dvLiveRates[currency]);
@@ -818,10 +828,12 @@ byId('dvForm').elements.gross.addEventListener('input',dvCalcTax);
 byId('dvForm').elements.rate.addEventListener('input',dvCalcTax);
 for(const k of ['tax','fee'])byId('dvForm').elements[k].addEventListener('input',dvPreview);
 byId('dvForm').elements.currency.addEventListener('change',()=>{dvRefreshFx();dvCalcTax();});
+byId('dvSetFxApi').onclick=dvConfigureEndpoint;
 byId('dvUpdateFx').onclick=async()=>{
  const b=byId('dvUpdateFx');b.disabled=true;b.textContent='更新中…';
  try{
-  const response=await fetch(dvRateEndpoint,{cache:'no-store'});
+  const endpoint=dvRateEndpoint();if(!endpoint)throw new Error('尚未設定 Cloudflare Worker 網址，請先按「設定匯率服務」');
+  const response=await fetch(endpoint,{cache:'no-store'});
   if(!response.ok)throw new Error('後端尚未部署或無法取得臺銀牌告（HTTP '+response.status+'）');
   const payload=await response.json();
   if(payload.source!=='Bank of Taiwan'||payload.basis!=='spot_buy'||!(Number(payload.rates?.USD)>0)||!(Number(payload.rates?.JPY)>0))throw new Error('匯率資料格式未通過驗證');
