@@ -144,7 +144,42 @@ aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#52766d transparent}
  <div class="tablewrap"><table><thead><tr><th>標的／市場／報價代碼</th><th>歸屬</th><th>交易幣別</th><th class="num">持有數量</th><th>目前存檔價</th><th>最新參考價（可修改）</th><th>目前匯率</th><th>報價日期</th><th>更新狀態</th></tr></thead><tbody id="quoteRows"></tbody></table></div>
  <p class="hint">「取得時間」不等於交易時間；不同交易所的時區、休市日、行情延遲與可用性不同。海外股價優先以 Yahoo Finance 非官方日收盤參考資料嘗試查詢（不需要 API Key）；Yahoo 未提供正式公開報價 API，存取可能受限制或中斷，使用前請確認授權與條款。查詢失敗可手動更新，報價並非即時成交價。</p>
 </div></section>
-<section id="dividends" class="section"><div class="card"><div class="heading"><h2>股息管理｜原幣實收</h2><span class="tag">依證券帳戶、股票與幣別</span></div><p class="muted tiny">股息以原幣入帳，臺幣匯率僅供現值參考。下方提供年度篩選、實收明細及彙總。</p></div><style>
+<section id="dividends" class="section"><style>
+/* 股息管理視覺精修 v20261211c：僅作用於股息頁 */
+#dividends{max-width:1460px}
+#dividends>.card:first-child{background:linear-gradient(115deg,#124c44,#1d7766);color:#fff;border:0;padding:24px 28px;border-radius:20px;box-shadow:0 10px 30px rgba(16,75,64,.12)}
+#dividends>.card:first-child h2{color:#fff;font-size:25px;letter-spacing:.04em}
+#dividends>.card:first-child p{color:#e2f4ee!important;font-size:14px;margin-top:10px}
+#dividends>.card:first-child .tag{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.25)}
+#dividendManagement{display:grid;gap:16px}
+#dividendManagement .dv-summary{gap:16px;margin:0}
+#dividendManagement .dv-tile{position:relative;overflow:hidden;background:linear-gradient(145deg,#fff,#f4faf7);border:1px solid #d7e9e2;border-radius:18px;padding:22px 24px;box-shadow:0 5px 18px rgba(30,72,62,.055)}
+#dividendManagement .dv-tile:before{content:'';position:absolute;top:0;left:0;bottom:0;width:5px;background:#278b70}
+#dividendManagement .dv-tile:nth-child(2):before{background:#3c83ba}
+#dividendManagement .dv-tile:nth-child(3):before{background:#bf9460}
+#dividendManagement .dv-tile .muted{font-size:13px;color:#667c75}
+#dividendManagement .dv-amount{font-size:clamp(22px,2.1vw,29px);font-weight:760;color:#184f42;letter-spacing:-.02em;margin-top:10px}
+#dividendManagement>.card{border:1px solid #e1ebe6;border-radius:18px;padding:22px 24px;box-shadow:0 6px 24px rgba(29,73,62,.055)}
+#dividendManagement .dv-toolbar{gap:12px;margin-bottom:14px}
+#dividendManagement .dv-toolbar h2{font-size:20px;color:#1b4c41}
+#dividendManagement .dv-toolbar select{width:auto;min-width:125px;border-radius:10px;padding:10px}
+#dividendManagement .dv-form-card{background:#fff;border:1px solid #d6e8df;border-radius:20px;padding:26px;box-shadow:0 10px 28px rgba(24,73,58,.075);margin:0}
+#dividendManagement .dv-form{gap:18px 20px}
+#dividendManagement .dv-form label{font-size:13px;font-weight:650;color:#39594e;gap:8px}
+#dividendManagement .dv-form input,#dividendManagement .dv-form select{height:44px;padding:10px 12px;border:1px solid #cbdcd3;border-radius:10px;background:#fff;color:#233f36;font-size:15px;transition:border-color .15s,box-shadow .15s}
+#dividendManagement .dv-form input:focus,#dividendManagement .dv-form select:focus{outline:none;border-color:#16856a;box-shadow:0 0 0 3px rgba(22,133,106,.13)}
+#dividendManagement .dv-form input[readonly]{background:#f2f7f4;color:#276452}
+#dividendManagement .dv-form input.dv-net{background:#e4f7ed!important;border:2px solid #178262!important;font-size:19px;font-weight:800;color:#07573d}
+#dividendManagement .dv-actions{align-items:center;gap:9px}
+#dividendManagement .dv-actions button{border-radius:10px}
+#dividendManagement .tablewrap{border:1px solid #e5ece8;border-radius:12px;overflow:auto}
+#dividendManagement table{min-width:780px}
+#dividendManagement th{background:#f3f8f5;color:#48645a;font-size:12px;white-space:nowrap}
+#dividendManagement td{font-size:13px}
+#dividendManagement .hint{font-size:12px;line-height:1.7}
+@media(max-width:800px){#dividends>.card:first-child{padding:20px}#dividendManagement .dv-form-card{padding:18px}#dividendManagement>.card{padding:16px}}
+@media(max-width:560px){#dividendManagement .dv-form{grid-template-columns:1fr}#dividendManagement .dv-summary{grid-template-columns:1fr}#dividendManagement .dv-toolbar select{flex:1;min-width:0}}
+</style><div class="card"><div class="heading"><h2>股息管理｜原幣實收</h2><span class="tag">依證券帳戶、股票與幣別</span></div><p class="muted tiny">依交易市場自動帶入投資帳戶；輸入持股代碼自動辨識名稱。原幣入帳，臺幣匯率僅供現值參考。</p></div><style>
 #dividendManagement .dv-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
 #dividendManagement .dv-tile{background:var(--card,#fff);border:1px solid #dce6e5;border-radius:14px;padding:15px}
 #dividendManagement .dv-amount{font-size:24px;font-weight:750;margin-top:7px;overflow-wrap:anywhere}
@@ -168,10 +203,10 @@ aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#52766d transparent}
 <form id="dvForm" class="dv-form">
 <input type="hidden" name="editId">
 <label>發放日期<input name="date" type="date" required></label>
-<label>投資帳戶（依交易市場自動帶入）<input name="account" id="dvAccount" readonly required value="台股" style="background:#f2f6f4"></label>
+<label>投資帳戶（自動）<input name="account" id="dvAccount" readonly required value="台股"></label>
 <label>交易市場<select name="market" id="dvMarket"><option value="tw">臺灣</option><option value="jp">日本</option><option value="us">美國</option><option value="fund">其他／基金</option></select></label>
-<label>股票代號<input name="symbol" required placeholder="例如：7203"></label>
-<label>股票名稱<input name="name" required placeholder="由既有持股帶入，或手動輸入"></label>
+<label>股票代號<input name="symbol" required autocomplete="off" list="dvSymbolHints" placeholder="臺股 0050、2330／日股 7203"><datalist id="dvSymbolHints"></datalist></label>
+<label>股票名稱（自動帶入，可修改）<input name="name" required placeholder="輸入股票代號後自動帶入"></label>
 <label>幣別<select name="currency"><option>TWD</option><option>USD</option><option>JPY</option><option>EUR</option></select></label>
 <label>稅前股息（原幣）<input name="gross" type="number" min="0.0001" step="any" inputmode="decimal" required placeholder="例如 120.1234"></label>
 <label>扣繳稅額（可修改）<input name="tax" type="number" min="0" step="any" inputmode="decimal" value="0" required></label>
@@ -722,6 +757,7 @@ function renderDividendPanel(){
 function dvAccounts(){
  const f=byId('dvForm'),m=f.elements.market.value;
  f.elements.account.value=dvAccountDefaults[m]||'其他證券帳戶';
+ dvSymbolHints();
 }
 function dvRefreshFx(){const f=byId('dvForm'),c=f.elements.currency.value,fx=dvFxRate(c,f.elements.symbol.value,f.elements.market.value);byId('dvFx').value=fx>0?dvNum(fx)+' TWD / '+c:'尚無參考匯率';}
 function dvCalcTax(){const f=byId('dvForm');f.elements.tax.value=String(Number((Number(f.elements.gross.value||0)*Number(f.elements.rate.value||0)/100).toFixed(4)));dvPreview();}
@@ -731,6 +767,13 @@ const dvKnownNames={
  jp:{'7203':'豐田汽車 Toyota Motor','6758':'索尼集團 Sony Group','9984':'軟銀集團 SoftBank Group'},
  us:{'AAPL':'Apple','MSFT':'Microsoft','NVDA':'NVIDIA','GOOGL':'Alphabet','AMZN':'Amazon','TSLA':'Tesla'}
 };
+function dvSymbolHints(){
+ const f=byId('dvForm'),m=f.elements.market.value;
+ const known=Object.entries(dvKnownNames[m]||{}).map(([symbol,name])=>({symbol,name}));
+ const existing=(data.investments||[]).filter(x=>x.kind===m).map(x=>({symbol:String(x.symbol||''),name:x.name||''}));
+ const combined=new Map([...known,...existing].filter(x=>x.symbol).map(x=>[x.symbol.toUpperCase(),x]));
+ byId('dvSymbolHints').innerHTML=[...combined.values()].map(x=>'<option value="'+esc(x.symbol)+'" label="'+esc(x.name)+'"></option>').join('');
+}
 function dvLookup(){
  const f=byId('dvForm'),symbol=f.elements.symbol.value.trim().toUpperCase(),market=f.elements.market.value;
  dvAccounts();
