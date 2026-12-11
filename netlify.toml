@@ -1,0 +1,13 @@
+# 家計小屋 GitHub Pages frontend + Netlify Functions backend
+# Connect this repository to the existing Netlify site to deploy the function.
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/.netlify/functions/*"
+  [headers.values]
+    Cache-Control = "no-store"
