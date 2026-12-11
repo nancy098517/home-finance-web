@@ -152,17 +152,47 @@ aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#52766d transparent}
 <div class="grid metrics" id="compareMetrics"></div>
 <div class="grid double" style="margin-top:16px"><div class="card"><div class="heading"><h2>現金收入比較</h2></div><div id="compareBars"></div><div class="hint">股利顯示選定年度「已核對實收」金額，不把公告或預估股利當成已收到。</div></div>
 <div class="card"><div class="heading"><h2>持有部位參考損益</h2></div><div id="comparePosition"></div><p class="hint">目前持倉的未實現損益並非選定年度報酬；未納入歷史買賣、配息除息調價、匯差完整拆分、稅費與時間加權報酬。</p></div></div>
-<div class="card" style="margin-top:16px" id="dividendManagement"><div class="heading"><h2>股利管理｜實收股利／基金配息</h2><button class="btn primary small" type="button" id="addDividend">＋ 新增股利</button></div>
-<div id="dividendInline" hidden style="padding:14px 0"><h3 id="dividendFormTitle">新增股利紀錄</h3><form id="dividendInlineForm"><input type="hidden" name="editId"><div class="cols-form">
-<label>實際入帳日期<input required type="date" name="date"></label><label>市場<select name="market" id="divMarket"><option value="tw">台股</option><option value="us">美股</option><option value="jp">日股</option><option value="fund">基金／其他</option></select></label>
-<label>投資帳戶（依市場顯示）<input id="divAccount" readonly value="台股"></label><label>股票／基金代碼<input required name="symbol" placeholder="0050 / AAPL / 7203"></label>
-<label>股票／基金名稱<input name="name" placeholder="由既有投資自動帶入"></label><label>幣別<select name="currency" id="divCurrency"><option>TWD</option><option>USD</option><option>JPY</option><option>EUR</option></select></label>
-<label>股利總額（原幣，可輸入小數）<input required name="gross" type="number" inputmode="decimal" min="0.0001" step="0.0001" placeholder="例如 100.1234"></label><label>預設扣繳稅率（%）<input name="rate" id="divTaxRate" type="number" min="0" max="100" step="any" value="0"></label>
-<label>實際扣繳稅額（原幣，可輸入小數）<input name="tax" type="number" inputmode="decimal" min="0" step="0.0001" value="0"></label><label>其他費用（原幣，可輸入小數）<input name="fee" type="number" inputmode="decimal" min="0" step="0.0001" value="0"></label>
-<label><strong>稅後實收股利（原幣，最多 4 位小數）</strong><input id="divNet" readonly value="0.0000" style="font-weight:700;background:#e6f5ee;border:2px solid #18775f"></label><label>臺幣參考現值匯率（不入帳）<input id="divFxReference" readonly value="請先選擇持股"></label><div style="grid-column:1/-1"><button class="btn small" id="divBotLink" type="button">查看臺銀最新牌告匯率</button><span class="hint">　臺銀牌告僅供查詢；參考現值使用投資管理已儲存的匯率。尚未連接臺銀自動更新服務，歷史帳務不會改動。</span></div><label>備註<input name="note" placeholder="依券商對帳單核對"></label>
-</div><p class="hint">股利金額可輸入小數（最多顯示 4 位），實收淨額＝股利總額－實際扣繳稅額－其他費用。稅率只是參考，請以券商實際扣款為準；僅登錄已入帳股利。</p><div class="toolbar"><button class="btn primary" type="submit">儲存股利</button><button class="btn" type="button" id="divCancel">取消</button></div></form></div>
-<div class="tablewrap"><table><thead><tr><th>實收日期</th><th>市場／帳戶</th><th>代碼與標的</th><th>幣別</th><th class="num">股利總額</th><th class="num">扣繳稅額</th><th class="num">其他費用</th><th class="num">實收淨額</th><th class="num">臺幣參考現值</th><th>操作</th></tr></thead><tbody id="dividendRows"></tbody></table></div>
-<p class="hint">股利以原幣記錄；臺幣金額僅是目前參考現值，不是實際換匯或入帳金額。臺幣股利可同步本幣現金；外幣股利尚待串接原幣現金帳戶，不會錯誤換算為臺幣現金。重新整理公開測試版會重設資料。</p></div>
+<style>
+#dividendManagement .dv-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+#dividendManagement .dv-tile{background:var(--card,#fff);border:1px solid #dce6e5;border-radius:14px;padding:15px}
+#dividendManagement .dv-amount{font-size:24px;font-weight:750;margin-top:7px;overflow-wrap:anywhere}
+#dividendManagement .dv-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#dividendManagement .dv-toolbar h2{margin-right:auto}
+#dividendManagement .dv-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#dividendManagement .dv-form label{display:flex;flex-direction:column;gap:5px;font-size:13px;min-width:0}
+#dividendManagement .dv-form input,#dividendManagement .dv-form select{width:100%;min-width:0;box-sizing:border-box}
+#dividendManagement .dv-form-card{margin:14px 0;padding:16px;border:1px solid #dce6e5;border-radius:14px;background:#fbfdfc;scroll-margin-top:75px}
+#dividendManagement .dv-form-card[hidden]{display:none}
+#dividendManagement .dv-net{background:#e6f5ee!important;font-weight:700;border:2px solid #18775f!important}
+#dividendManagement .dv-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:850px){#dividendManagement .dv-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#dividendManagement .dv-form,#dividendManagement .dv-summary{grid-template-columns:1fr}}
+</style>
+<div id="dividendManagement" style="margin-top:16px">
+<div class="dv-summary" id="dvBalances"></div>
+<div class="card"><div class="dv-toolbar"><h2>股息管理</h2><button class="btn primary small" type="button" id="addDividend">＋ 新增股息</button><select id="dvPeriod" aria-label="股息期間"><option value="year">指定年度</option><option value="all">持有以來</option></select><select id="dvYear" aria-label="股息年度"></select></div>
+<div class="tablewrap"><table><thead><tr><th>發放日</th><th>投資帳戶</th><th>交易市場</th><th>股票代號</th><th>股票名稱</th><th>幣別</th><th class="num">稅前</th><th class="num">扣繳</th><th class="num">手續費</th><th class="num">實收</th><th>操作</th></tr></thead><tbody id="dividendRows"></tbody></table></div></div>
+<div class="dv-form-card" id="dvEditor" hidden><div class="dv-toolbar"><h2 id="dvFormTitle">新增股息</h2><button type="button" class="btn small" id="dvClose">收合 ×</button></div>
+<form id="dvForm" class="dv-form">
+<input type="hidden" name="editId">
+<label>發放日期<input name="date" type="date" required></label>
+<label>投資帳戶<select name="account" id="dvAccount" required></select></label>
+<label>交易市場<select name="market" id="dvMarket"><option value="tw">臺灣</option><option value="jp">日本</option><option value="us">美國</option><option value="fund">其他／基金</option></select></label>
+<label>股票代號<input name="symbol" required placeholder="例如：7203"></label>
+<label>股票名稱<input name="name" required placeholder="由既有持股帶入，或手動輸入"></label>
+<label>幣別<select name="currency"><option>TWD</option><option>USD</option><option>JPY</option><option>EUR</option></select></label>
+<label>稅前股息（原幣）<input name="gross" type="number" min="0.0001" step="any" inputmode="decimal" required placeholder="例如 120.1234"></label>
+<label>扣繳稅額（可修改）<input name="tax" type="number" min="0" step="any" inputmode="decimal" value="0" required></label>
+<label>參考扣繳率（%）<input name="rate" type="number" min="0" max="100" step="any" value="0"></label>
+<label>手續費（原幣）<input name="fee" type="number" min="0" step="any" inputmode="decimal" value="0" required></label>
+<label>稅後實收股息（原幣）<input id="dvNet" class="dv-net" readonly value="0"></label>
+<label>臺幣現值參考匯率（不入帳）<input id="dvFx" readonly value="—"></label>
+<label>備註<input name="note" placeholder="依券商入帳明細核對"></label>
+<div class="dv-actions" style="align-self:end"><button class="btn small" type="button" id="dvBank">查看臺銀牌告</button><button class="btn primary" type="submit">儲存股息</button><button class="btn" type="button" id="dvCancel">取消</button></div>
+</form><p class="hint">原幣入帳；金額最多顯示 4 位小數，實際扣稅以券商明細為準。臺銀牌告僅供查詢，尚未自動抓取；歷史股息不隨匯率更新。</p></div>
+<div class="card" style="margin-top:14px"><h2>股息彙總（依證券帳戶、股票、幣別）</h2><div class="tablewrap"><table><thead><tr><th>投資帳戶</th><th>交易市場</th><th>股票代號</th><th>股票名稱</th><th>幣別</th><th>筆數</th><th class="num">實收合計</th></tr></thead><tbody id="dvSummary"></tbody></table></div></div>
+<p class="hint">公開測試版無雲端儲存，重新整理會重設。外幣股息不會被當成臺幣現金入帳。</p>
+</div>
 <div class="card" style="margin-top:16px"><div class="heading"><h2>股利公告追蹤／每季核對</h2><div class="toolbar"><button class="btn primary small" id="divCheckNow">檢查上市股利公告</button><button class="btn small" id="divQuarterReview">完成本季人工核對</button></div></div>
 <label class="ai-check"><input type="checkbox" id="divAutoCheck" checked> 登入時每天最多自動查詢一次官方公告；每季另做人工核對</label>
 <p class="muted tiny" id="divCheckStatus">尚未檢查。開啟系統才能執行；關閉時不會在背景監控或通知。</p>
@@ -422,7 +452,7 @@ const oldAiRender=render;render=function(){oldAiRender();aiSelected=new Set([...
 function comp(){if(!data.comparison)data.comparison={principal:4000000,rate:1.725,period:12,year:new Date().getFullYear(),auto:true};if(!Array.isArray(data.dividends))data.dividends=[];if(!Array.isArray(data.dividendAnnouncements))data.dividendAnnouncements=[];return data.comparison}
 function populateComparisonFields(){const c=comp();byId('comparePrincipal').value=c.principal;byId('compareRate').value=c.rate;byId('comparePeriod').value=c.period;const y=new Date().getFullYear();byId('compareYear').innerHTML=Array.from({length:7},(_,i)=>y-i).map(n=>`<option value="${n}">${n} 年</option>`).join('');byId('compareYear').value=String(c.year);if(!byId('compareYear').value)byId('compareYear').value=String(y);byId('divAutoCheck').checked=c.auto!==false;renderComparison()}
 function renderComparison(){const c=comp(),depos=Number(c.principal)*Number(c.rate)/100*Number(c.period)/12;const received=data.dividends.filter(x=>String(x.date).slice(0,4)===String(c.year)).reduce((t,x)=>t+Number(x.amount)*Number(x.fx||1),0);const gap=received-depos;byId('compareMetrics').innerHTML=metric('定存利息試算',cur(depos),'相同本金'+cur(c.principal)+'／'+c.period+'個月','▣')+metric('實收股利／配息',cur(received),c.year+'年，已人工核對','＄')+metric('股利－定存',cur(gap),'單純現金流量差額','↔')+metric('現持倉未實現損益',cur(investmentValue()-investmentCost()),'非同期間比較，勿直接相加','◈');const barmax=Math.max(depos,received,1);byId('compareBars').innerHTML=[['定存利息',depos,'#5a9b83'],['已領股利／配息',received,'#d6b17c']].map(([name,v,col])=>`<div class="budget-row"><div><b>${name}</b><b>${cur(v)}</b></div><div class="progress"><div style="width:${100*v/barmax}%;background:${col}"></div></div></div>`).join('')+`<p class="tiny muted">比較期間：定存 ${c.period} 個月；股利為 ${c.year} 年實收。若期間不同，不代表可直接比較年化績效。</p>`;byId('comparePosition').innerHTML=`<div class="account"><span>目前投資參考市值</span><strong>${cur(investmentValue())}</strong></div><div class="account" style="margin-top:10px"><span>目前剩餘持倉成本</span><strong>${cur(investmentCost())}</strong></div><div class="account" style="margin-top:10px"><span>未實現損益（不含已領股利）</span><strong>${cur(investmentValue()-investmentCost())}</strong></div>`;
-byId('dividendRows').innerHTML=data.dividends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.market==='us'?'美股':x.market==='jp'?'日股':x.market==='fund'?'基金／其他':'台股')}</td><td>${esc(x.symbol)} ${esc(x.name||'')}</td><td>${esc(x.currency)}</td><td class="num">${dec(x.gross??x.amount)}</td><td class="num">${dec(x.tax??0)}</td><td class="num">${dec(x.fee??0)}</td><td class="num">${dec(x.amount)}</td><td class="num">${x.currency==='TWD'?cur(x.amount):(divCurrentFx(x.currency,x.symbol,x.market)>0?cur(x.amount*divCurrentFx(x.currency,x.symbol,x.market)):'尚無參考匯率')}</td><td><button class="btn small" data-action="editDividend" data-id="${esc(x.id)}">修改</button> <button class="btn small danger" data-action="deleteDividend" data-id="${esc(x.id)}">刪除</button></td></tr>`).join('')||'<tr><td colspan="10" class="empty">尚未登錄實收股利；按「新增股利」開始</td></tr>';
+renderDividendPanel();
 const announcements=data.dividendAnnouncements||[];byId('dividendAnnouncements').innerHTML=announcements.length?`<div class="tablewrap"><table><thead><tr><th>除息日期（公告）</th><th>標的</th><th>公告現金股利</th><th>狀態</th></tr></thead><tbody>${announcements.map(x=>`<tr><td>${esc(x.date||'待公告')}</td><td>${esc(x.symbol)} ${esc(x.name||'')}</td><td>${esc(x.cash||'金額尚未公布')}</td><td><span class="tag warn">待核對，不等於實收</span></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted tiny">目前沒有已擷取的持有標的公告。可能尚未公告、API 無法使用或為非上市資產。</p>';byId('divCheckStatus').textContent=`最近公告檢查：${c.lastCheck||'尚未檢查'}；本季人工核對：${c.reviewedQuarter||'未完成'}。${c.lastError||''}`}
 function compareSave(){let c=comp(),p=Number(byId('comparePrincipal').value),r=Number(byId('compareRate').value),period=Number(byId('comparePeriod').value),year=Number(byId('compareYear').value);if(!(p>0)||r<0||r>30)return toast('請確認本金及利率');Object.assign(c,{principal:p,rate:r,period,year});store();toast('比較條件已儲存')}
 function addDividend(){let investments=data.investments.filter(x=>x.kind==='tw'||x.kind==='us'||x.kind==='fund');let options=investments.map(x=>[x.id,x.symbol+' · '+x.name]);options.push(['other','其他標的（自行填寫）']);modalType='dividend';openModal('新增已入帳股利／基金配息',`<form><div class="cols-form">${fld('實際入帳日期','date','date',today())}${pick('標的','investmentId',options)}${fld('自行輸入標的代碼（其他標的時填）','symbol','text','其他','')}${pick('幣別','currency',[['TWD','新臺幣'],['USD','美元'],['JPY','日圓'],['EUR','歐元']])}${fld('實際入帳金額（原幣，已扣費稅）','amount','number','100','min="0.01" step="any"')}${fld('當時換算台幣匯率（TWD 填 1）','fx','number','1','min="0.0001" step="any"')}${fld('備註','note','text','券商／銀行帳單已核對')}</div><p class="hint">只有確定已收到的金額才能登錄；不會因官方除息公告自動入帳。</p>${controls('確認實收股利')}</form>`);}
@@ -660,36 +690,81 @@ document.body.prepend(demoNotice);
 for (const id of ['exportEncrypted','changePassword','rotateRecovery']) {const el=byId(id); if(el)el.disabled=true;}
 
 
-// 股利管理整合版：使用原帳本 dividends / transactions 資料結構。
-function divCurrentFx(currency,symbol,market){
+// 股息管理：以使用者提供的 index(4).html 版型整合原帳本。
+const dvMarketNames={tw:'臺灣',jp:'日本',us:'美國',fund:'其他／基金'};
+const dvMarketCurrencies={tw:'TWD',jp:'JPY',us:'USD',fund:'TWD'};
+const dvRates={tw:0,jp:15.315,us:30,fund:0};
+const dvAccountDefaults={tw:'台股',jp:'日股',us:'美股',fund:'其他證券帳戶'};
+const dvNum=n=>Number(n||0).toLocaleString('zh-TW',{maximumFractionDigits:4});
+const dvAmount=x=>Number(x.amount??(Number(x.gross||0)-Number(x.tax||0)-Number(x.fee||0)));
+function dvFxRate(currency,symbol,market){
  if(currency==='TWD')return 1;
- const inv=(data.investments||[]).filter(x=>x.currency===currency&&Number(x.fx)>0);
- const exact=inv.find(x=>String(x.symbol||'').toUpperCase()===String(symbol||'').toUpperCase()&&(!market||x.kind===market));
- const match=exact||inv.slice().sort((a,b)=>String(b.priceDate||'').localeCompare(String(a.priceDate||'')))[0];
- return match?Number(match.fx):null;
+ const list=(data.investments||[]).filter(x=>x.currency===currency&&Number(x.fx)>0);
+ const exact=list.find(x=>String(x.symbol||'').toUpperCase()===String(symbol||'').toUpperCase()&&x.kind===market);
+ const found=exact||list.slice().sort((a,b)=>String(b.priceDate||'').localeCompare(String(a.priceDate||'')))[0];
+ return found?Number(found.fx):null;
 }
-function divUpdateFxReference(){const f=byId('dividendInlineForm'),currency=f.elements.currency.value;
- const fx=divCurrentFx(currency,f.elements.symbol.value,f.elements.market.value);
- byId('divFxReference').value=fx>0?String(fx)+' TWD / '+currency:'尚無已儲存的參考匯率';
+function dvSelected(){const period=byId('dvPeriod').value,year=byId('dvYear').value;return (data.dividends||[]).filter(x=>period==='all'||String(x.date).slice(0,4)===year);}
+function renderDividendPanel(){
+ const years=[...new Set([(new Date()).getFullYear(),...(data.dividends||[]).map(x=>Number(String(x.date).slice(0,4))).filter(Number.isFinite)])].sort((a,b)=>b-a);
+ const year=byId('dvYear'),prev=year.value;year.innerHTML=years.map(y=>'<option value="'+y+'">'+y+' 年</option>').join('');year.value=years.includes(Number(prev))?prev:String(new Date().getFullYear());year.disabled=byId('dvPeriod').value==='all';
+ const all=data.dividends||[], balances={TWD:0,USD:0,JPY:0};
+ for(const x of all)balances[x.currency]=(balances[x.currency]||0)+dvAmount(x);
+ byId('dvBalances').innerHTML=Object.entries(balances).map(([c,n])=>'<div class="dv-tile"><span class="muted">'+esc(c)+' 股息累計實收（原幣）</span><div class="dv-amount">'+esc(c)+' '+dvNum(n)+'</div></div>').join('');
+ const selected=dvSelected().slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ byId('dividendRows').innerHTML=selected.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.account||dvAccountDefaults[x.market]||'—')+'</td><td>'+esc(dvMarketNames[x.market]||x.market||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.name||'')+'</td><td>'+esc(x.currency)+'</td><td class="num">'+dvNum(x.gross??x.amount)+'</td><td class="num">'+dvNum(x.tax)+'</td><td class="num">'+dvNum(x.fee)+'</td><td class="num"><b>'+dvNum(dvAmount(x))+'</b></td><td><button class="btn small" data-action="editDividend" data-id="'+esc(x.id)+'">修改</button> <button class="btn small danger" data-action="deleteDividend" data-id="'+esc(x.id)+'">作廢</button></td></tr>').join('')||'<tr><td colspan="11" class="empty">此期間沒有股息紀錄</td></tr>';
+ const groups=new Map();
+ for(const x of selected){const key=JSON.stringify([x.account||dvAccountDefaults[x.market],x.market,x.symbol,x.currency]);let g=groups.get(key)||{x,count:0,total:0};g.count++;g.total+=dvAmount(x);groups.set(key,g);}
+ byId('dvSummary').innerHTML=[...groups.values()].map(({x,count,total})=>'<tr><td>'+esc(x.account||dvAccountDefaults[x.market]||'—')+'</td><td>'+esc(dvMarketNames[x.market]||x.market||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.name||'')+'</td><td>'+esc(x.currency)+'</td><td>'+count+'</td><td class="num">'+dvNum(total)+'</td></tr>').join('')||'<tr><td colspan="7" class="empty">沒有資料</td></tr>';
 }
-function divNetPreview(){const f=byId('dividendInlineForm');const n=Number(f.elements.gross.value||0)-Number(f.elements.tax.value||0)-Number(f.elements.fee.value||0);byId('divNet').value=Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:4}):'—';}
-function divLookup(){const f=byId('dividendInlineForm'),symbol=f.elements.symbol.value.trim().toUpperCase();if(!symbol)return;const all=(data.investments||[]).filter(x=>String(x.symbol||'').trim().toUpperCase()===symbol);const market=f.elements.market.value;const match=all.find(x=>x.kind===market)|| (all.length===1?all[0]:null);if(match){f.elements.market.value=match.kind;divDefaults();f.elements.name.value=match.name||'';f.elements.currency.value=match.currency||f.elements.currency.value;byId('divAccount').value=match.account||match.accountName||({tw:'台股',us:'美股',jp:'日股',fund:'基金／其他'})[match.kind]||'投資帳戶';divUpdateFxReference();}else if(all.length>1){toast('同代碼有多筆持股，請先確認市場與投資帳戶');}else{toast('投資帳本找不到此代碼，請先登錄買進交易或自行填寫');}}
-function divDefaults(){const market=byId('divMarket').value;byId('divAccount').value=({tw:'台股',us:'美股',jp:'日股',fund:'基金／其他'})[market];byId('divCurrency').value=({tw:'TWD',us:'USD',jp:'JPY',fund:'TWD'})[market];byId('divTaxRate').value=market==='us'?'30':market==='jp'?'15.315':'0';divUpdateFxReference();}
-function showDividendInline(row){const wrap=byId('dividendInline'),f=byId('dividendInlineForm');wrap.hidden=false;f.reset();f.elements.editId.value=row?.id||'';f.elements.date.value=row?.date||today();f.elements.market.value=row?.market||'tw';divDefaults();if(row){for(const k of ['symbol','name','currency','gross','tax','fee','note'])if(row[k]!==undefined&&f.elements[k])f.elements[k].value=row[k];if(row.gross===undefined)f.elements.gross.value=row.amount;}
-byId('dividendFormTitle').textContent=row?'修改股利紀錄':'新增股利紀錄';if(row)divLookup();divUpdateFxReference();divNetPreview();wrap.scrollIntoView({behavior:'smooth',block:'start'});}
-byId('divMarket').addEventListener('change',()=>{divDefaults();divLookup();});byId('dividendInlineForm').elements.symbol.addEventListener('change',divLookup);byId('dividendInlineForm').elements.symbol.addEventListener('blur',divLookup);byId('divCurrency').addEventListener('change',divUpdateFxReference);byId('divBotLink').onclick=()=>window.open('https://rate.bot.com.tw/xrt?Lang=zh-TW','_blank','noopener');for(const k of ['gross','tax','fee'])byId('dividendInlineForm').elements[k].addEventListener('input',divNetPreview);
-byId('dividendInlineForm').elements.gross.addEventListener('input',()=>{const f=byId('dividendInlineForm');f.elements.tax.value=Number((Number(f.elements.gross.value)*Number(f.elements.rate.value)/100).toFixed(4)).toString()});
-byId('divTaxRate').addEventListener('input',()=>{const f=byId('dividendInlineForm');f.elements.tax.value=Number((Number(f.elements.gross.value)*Number(f.elements.rate.value)/100).toFixed(4)).toString()});
-byId('divCancel').onclick=()=>{byId('dividendInline').hidden=true};
-byId('dividendInlineForm').addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget,o=Object.fromEntries(new FormData(f).entries());const gross=Number(o.gross),tax=Number(o.tax),fee=Number(o.fee),net=gross-tax-fee;
-if(!(gross>0)||tax<0||fee<0||net<0){toast('請檢查股利、扣稅及費用');return;}
-let row=data.dividends.find(x=>x.id===o.editId);if(!row){row={id:uid()};data.dividends.push(row)}
-Object.assign(row,{date:o.date,market:o.market,symbol:o.symbol.trim(),name:o.name.trim(),currency:o.currency,gross,tax,fee,amount:net,note:o.note});
-// 原幣優先：不把外幣股利按參考匯率誤記為臺幣現金。
-data.transactions=data.transactions.filter(x=>x.dividendId!==row.id);
-if(o.currency==='TWD')data.transactions.push({id:uid(),dividendId:row.id,date:row.date,title:'實收股利／配息：'+row.symbol,type:'transfer_in',category:'股利／配息（非薪資）',amount:net});
-byId('dividendInline').hidden=true;store();byId('dividendManagement').scrollIntoView({behavior:'smooth',block:'start'});toast('股利紀錄已更新');});
-document.body.addEventListener('click',e=>{const b=e.target.closest('[data-action="editDividend"]');if(b){const row=data.dividends.find(x=>x.id===b.dataset.id);if(row)showDividendInline(row)} });
+function dvAccounts(preferred){
+ const f=byId('dvForm'),m=f.elements.market.value;
+ const investments=(data.investments||[]).filter(x=>x.kind===m);
+ const opts=[...new Set([dvAccountDefaults[m],...investments.map(x=>x.account||x.accountName).filter(Boolean),preferred].filter(Boolean))];
+ f.elements.account.innerHTML=opts.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+ if(preferred)f.elements.account.value=preferred;
+}
+function dvRefreshFx(){const f=byId('dvForm'),c=f.elements.currency.value,fx=dvFxRate(c,f.elements.symbol.value,f.elements.market.value);byId('dvFx').value=fx>0?dvNum(fx)+' TWD / '+c:'尚無參考匯率';}
+function dvCalcTax(){const f=byId('dvForm');f.elements.tax.value=String(Number((Number(f.elements.gross.value||0)*Number(f.elements.rate.value||0)/100).toFixed(4)));dvPreview();}
+function dvPreview(){const f=byId('dvForm');byId('dvNet').value=dvNum(Number(f.elements.gross.value||0)-Number(f.elements.tax.value||0)-Number(f.elements.fee.value||0));}
+function dvLookup(){
+ const f=byId('dvForm'),symbol=f.elements.symbol.value.trim().toUpperCase();if(!symbol)return;
+ const all=(data.investments||[]).filter(x=>String(x.symbol||'').trim().toUpperCase()===symbol);
+ const match=all.find(x=>x.kind===f.elements.market.value)||(all.length===1?all[0]:null);
+ if(match){f.elements.market.value=match.kind;dvAccounts(match.account||match.accountName);f.elements.name.value=match.name||f.elements.name.value;f.elements.currency.value=match.currency||dvMarketCurrencies[match.kind]||'TWD';f.elements.rate.value=dvRates[match.kind]??0;dvCalcTax();}
+ else if(all.length>1){toast('此代碼有多個市場／帳戶，請先選擇市場');}
+ else if(f.elements.market.value==='jp'&&symbol==='7203'){f.elements.name.value='Toyota Motor Corp.（豐田汽車）';}
+ dvRefreshFx();
+}
+function dvOpen(row){
+ const f=byId('dvForm');f.reset();f.elements.editId.value=row?.id||'';f.elements.date.value=row?.date||today();f.elements.market.value=row?.market||'tw';dvAccounts(row?.account);f.elements.currency.value=row?.currency||dvMarketCurrencies[f.elements.market.value];f.elements.rate.value=dvRates[f.elements.market.value]??0;
+ if(row){for(const k of ['symbol','name','gross','tax','fee','note'])if(row[k]!==undefined&&f.elements[k])f.elements[k].value=row[k];if(row.gross===undefined)f.elements.gross.value=row.amount;f.elements.rate.value=Number(row.gross)>0?Number((Number(row.tax||0)/Number(row.gross)*100).toFixed(4)):f.elements.rate.value;}
+ byId('dvFormTitle').textContent=row?'修改股息':'新增股息';byId('dvEditor').hidden=false;if(row)dvLookup();dvPreview();dvRefreshFx();byId('dvEditor').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function dvClose(){byId('dvEditor').hidden=true;}
+byId('dvYear').onchange=renderDividendPanel;byId('dvPeriod').onchange=renderDividendPanel;
+byId('addDividend').onclick=()=>byId('dvEditor').hidden?dvOpen():dvClose();
+byId('dvClose').onclick=dvClose;byId('dvCancel').onclick=dvClose;
+byId('dvMarket').onchange=()=>{const f=byId('dvForm'),m=f.elements.market.value;dvAccounts();f.elements.currency.value=dvMarketCurrencies[m]||'TWD';f.elements.rate.value=dvRates[m]??0;dvLookup();dvCalcTax();dvRefreshFx();};
+byId('dvForm').elements.symbol.addEventListener('change',dvLookup);
+byId('dvForm').elements.symbol.addEventListener('blur',dvLookup);
+byId('dvForm').elements.gross.addEventListener('input',dvCalcTax);
+byId('dvForm').elements.rate.addEventListener('input',dvCalcTax);
+for(const k of ['tax','fee'])byId('dvForm').elements[k].addEventListener('input',dvPreview);
+byId('dvForm').elements.currency.addEventListener('change',()=>{dvRefreshFx();dvCalcTax();});
+byId('dvBank').onclick=()=>window.open('https://rate.bot.com.tw/xrt?Lang=zh-TW','_blank','noopener');
+byId('dvForm').addEventListener('submit',e=>{
+ e.preventDefault();const f=e.currentTarget,o=Object.fromEntries(new FormData(f).entries()),gross=Number(o.gross),tax=Number(o.tax),fee=Number(o.fee),net=Number((gross-tax-fee).toFixed(4));
+ if(!o.date||!o.symbol.trim()||!o.name.trim()||!(gross>0)||tax<0||fee<0||net<0||![gross,tax,fee,net].every(Number.isFinite)){toast('請檢查股息資料及扣稅費用');return;}
+ const duplicate=data.dividends.some(x=>x.id!==o.editId&&x.date===o.date&&x.market===o.market&&x.account===o.account&&x.symbol===o.symbol&&Number(x.gross)===gross&&Number(x.tax)===tax&&Number(x.fee)===fee);
+ if(duplicate&&!confirm('發現相同股息紀錄，仍要儲存嗎？'))return;
+ let row=data.dividends.find(x=>x.id===o.editId);if(!row){row={id:uid()};data.dividends.push(row);}
+ Object.assign(row,{date:o.date,account:o.account,market:o.market,symbol:o.symbol.trim().toUpperCase(),name:o.name.trim(),currency:o.currency,gross,tax,fee,amount:net,note:o.note});
+ data.transactions=data.transactions.filter(x=>x.dividendId!==row.id);
+ if(o.currency==='TWD')data.transactions.push({id:uid(),dividendId:row.id,date:row.date,title:'實收股息：'+row.symbol,type:'transfer_in',category:'股息／配息（非薪資）',amount:net});
+ dvClose();store();byId('dividendManagement').scrollIntoView({behavior:'smooth',block:'start'});toast('股息紀錄已更新');
+});
+document.body.addEventListener('click',e=>{const b=e.target.closest('[data-action="editDividend"]');if(b){const row=data.dividends.find(x=>x.id===b.dataset.id);if(row)dvOpen(row);}});
 
 startAuth();
 </script>
